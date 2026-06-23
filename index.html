@@ -1,0 +1,1114 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FSJB · Gestión Preferencial — Consultorio 14</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+<style>
+  /* ── TOKENS ── */
+  :root {
+    --navy:      #0F2D4A;
+    --navy-mid:  #1B4068;
+    --teal:      #0E7C7B;
+    --teal-light:#13A5A3;
+    --gold:      #E8A020;
+    --red:       #C0392B;
+    --green:     #1A7A4A;
+    --green-l:   #27AE60;
+    --amber:     #D68910;
+    --bg:        #F0F4F8;
+    --card:      #FFFFFF;
+    --border:    #D6E0EB;
+    --text:      #1A2B3C;
+    --text-2:    #4A6070;
+    --text-3:    #7A90A0;
+    --font-h:    'Space Grotesk', sans-serif;
+    --font-b:    'Inter', sans-serif;
+    --r:         10px;
+    --shadow:    0 2px 12px rgba(15,45,74,.08);
+    --shadow-lg: 0 6px 28px rgba(15,45,74,.14);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--font-b);
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  /* ── HEADER ── */
+  .header {
+    background: linear-gradient(135deg, var(--navy) 0%, var(--navy-mid) 60%, var(--teal) 100%);
+    color: #fff;
+    padding: 22px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 14px;
+    border-bottom: 3px solid var(--teal-light);
+  }
+  .header-brand { display: flex; align-items: center; gap: 16px; }
+  .header-logo {
+    width: 52px; height: 52px;
+    background: rgba(255,255,255,.15);
+    border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    border: 1.5px solid rgba(255,255,255,.3);
+    flex-shrink: 0;
+  }
+  .header-logo svg { width: 30px; height: 30px; }
+  .header-title { font-family: var(--font-h); font-size: 1.25rem; font-weight: 700; letter-spacing: -.3px; }
+  .header-sub { font-size: .8rem; opacity: .75; margin-top: 2px; }
+  .header-meta { text-align: right; font-size: .75rem; opacity: .7; }
+  .header-meta strong { font-size: .85rem; display: block; opacity: 1; }
+
+  /* ── LOADER ── */
+  #loader {
+    position: fixed; inset: 0;
+    background: rgba(15,45,74,.88);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    z-index: 9999; color: #fff; gap: 18px;
+  }
+  .spinner {
+    width: 44px; height: 44px;
+    border: 3px solid rgba(255,255,255,.2);
+    border-top-color: var(--teal-light);
+    border-radius: 50%;
+    animation: spin .8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #loader p { font-size: .9rem; opacity: .8; }
+
+  /* ── MAIN LAYOUT ── */
+  .main { max-width: 1440px; margin: 0 auto; padding: 24px 28px 48px; }
+
+  /* ── ALERT ── */
+  .alert {
+    background: #FFF8E7; border: 1.5px solid var(--gold);
+    border-radius: var(--r); padding: 12px 18px;
+    font-size: .82rem; color: #7A4800; margin-bottom: 20px;
+    display: none;
+  }
+  .alert.show { display: block; }
+
+  /* ── FILTERS ── */
+  .filters-wrap {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--r); padding: 18px 22px;
+    box-shadow: var(--shadow); margin-bottom: 24px;
+  }
+  .filters-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 14px; flex-wrap: wrap; gap: 8px;
+  }
+  .filters-title { font-family: var(--font-h); font-weight: 600; font-size: .95rem; color: var(--navy); }
+  .filters-count { font-size: .8rem; color: var(--text-2); background: var(--bg); border-radius: 20px; padding: 3px 12px; }
+  .filters-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 12px;
+  }
+  .filter-group label { display: block; font-size: .75rem; font-weight: 600; color: var(--text-2); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 4px; }
+  .filter-group select,
+  .filter-group input[type="date"] {
+    width: 100%; padding: 7px 10px; border: 1px solid var(--border);
+    border-radius: 6px; font-family: var(--font-b); font-size: .82rem;
+    color: var(--text); background: var(--bg);
+    transition: border-color .15s;
+  }
+  .filter-group select:focus,
+  .filter-group input[type="date"]:focus { outline: none; border-color: var(--teal); }
+  .btn-clear {
+    background: none; border: 1.5px solid var(--border);
+    border-radius: 6px; padding: 7px 16px;
+    font-family: var(--font-b); font-size: .82rem; font-weight: 500;
+    color: var(--text-2); cursor: pointer; transition: all .15s;
+    align-self: flex-end;
+  }
+  .btn-clear:hover { border-color: var(--teal); color: var(--teal); }
+
+  /* ── KPI CARDS ── */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+    gap: 16px; margin-bottom: 26px;
+  }
+  .kpi-card {
+    background: var(--card); border-radius: var(--r);
+    border: 1px solid var(--border); padding: 18px 18px 16px;
+    box-shadow: var(--shadow);
+    display: flex; flex-direction: column; gap: 6px;
+    position: relative; overflow: hidden;
+  }
+  .kpi-card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0;
+    height: 3px; background: var(--accent, var(--teal));
+  }
+  .kpi-icon { width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: var(--icon-bg, #EAF6F5); margin-bottom: 4px; }
+  .kpi-icon svg { width: 18px; height: 18px; }
+  .kpi-value { font-family: var(--font-h); font-size: 1.8rem; font-weight: 700; color: var(--text); line-height: 1; }
+  .kpi-label { font-size: .75rem; color: var(--text-2); font-weight: 500; line-height: 1.3; }
+  .kpi-badge {
+    margin-top: 4px; font-size: .72rem; font-weight: 600;
+    padding: 2px 8px; border-radius: 20px; display: inline-block;
+    background: var(--badge-bg, #EAF6F5); color: var(--badge-c, var(--teal));
+  }
+
+  /* ── SECTION TITLE ── */
+  .section-title {
+    font-family: var(--font-h); font-size: .85rem; font-weight: 700;
+    color: var(--navy); text-transform: uppercase; letter-spacing: 1px;
+    padding-bottom: 10px; border-bottom: 2px solid var(--border);
+    margin-bottom: 18px; display: flex; align-items: center; gap: 8px;
+  }
+  .section-title span {
+    width: 4px; height: 18px; background: var(--teal); border-radius: 2px; display: inline-block;
+  }
+
+  /* ── CHARTS GRID ── */
+  .charts-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
+    gap: 20px; margin-bottom: 26px;
+  }
+  .chart-card {
+    background: var(--card); border-radius: var(--r);
+    border: 1px solid var(--border); padding: 20px;
+    box-shadow: var(--shadow);
+  }
+  .chart-card.wide { grid-column: 1 / -1; }
+  .chart-title { font-family: var(--font-h); font-size: .88rem; font-weight: 600; color: var(--text); margin-bottom: 16px; }
+  .chart-wrap { position: relative; }
+
+  /* ── GESTORES PANEL ── */
+  .gestores-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 16px; margin-bottom: 26px;
+  }
+  .gestor-card {
+    background: var(--card); border-radius: var(--r);
+    border: 1px solid var(--border); padding: 18px;
+    box-shadow: var(--shadow);
+  }
+  .gestor-name {
+    font-family: var(--font-h); font-weight: 600; font-size: .92rem;
+    color: var(--navy); margin-bottom: 12px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .semaforo {
+    width: 12px; height: 12px; border-radius: 50%;
+    display: inline-block; flex-shrink: 0;
+  }
+  .sem-verde { background: var(--green-l); box-shadow: 0 0 6px rgba(39,174,96,.5); }
+  .sem-amarillo { background: var(--gold); box-shadow: 0 0 6px rgba(232,160,32,.5); }
+  .sem-rojo { background: var(--red); box-shadow: 0 0 6px rgba(192,57,43,.5); }
+  .gestor-stats { display: flex; flex-direction: column; gap: 8px; }
+  .gestor-stat { display: flex; justify-content: space-between; font-size: .78rem; }
+  .gestor-stat-label { color: var(--text-2); }
+  .gestor-stat-val { font-weight: 600; color: var(--text); }
+  .progress-bar-wrap { margin-top: 10px; }
+  .progress-label { font-size: .73rem; color: var(--text-2); margin-bottom: 4px; display: flex; justify-content: space-between; }
+  .progress-track { height: 6px; background: var(--bg); border-radius: 3px; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 3px; transition: width .6s ease; }
+
+  /* ── TABLE ── */
+  .table-wrap {
+    background: var(--card); border-radius: var(--r);
+    border: 1px solid var(--border); box-shadow: var(--shadow);
+    overflow: hidden; margin-bottom: 26px;
+  }
+  .table-toolbar {
+    padding: 14px 18px; display: flex;
+    align-items: center; justify-content: space-between;
+    flex-wrap: wrap; gap: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .table-toolbar-title { font-family: var(--font-h); font-size: .88rem; font-weight: 600; color: var(--text); }
+  .btn-export {
+    background: var(--teal); color: #fff;
+    border: none; border-radius: 6px; padding: 7px 16px;
+    font-family: var(--font-b); font-size: .8rem; font-weight: 600;
+    cursor: pointer; display: flex; align-items: center; gap: 6px;
+    transition: background .15s;
+  }
+  .btn-export:hover { background: var(--teal-light); }
+  .table-scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: .78rem; }
+  thead { background: var(--navy); color: #fff; }
+  thead th {
+    padding: 10px 12px; text-align: left;
+    font-weight: 600; white-space: nowrap; letter-spacing: .3px;
+    font-size: .73rem; text-transform: uppercase;
+  }
+  tbody tr { border-bottom: 1px solid var(--border); transition: background .1s; }
+  tbody tr:nth-child(even) { background: #F7FAFC; }
+  tbody tr:hover { background: #EAF6F5; }
+  tbody td { padding: 9px 12px; color: var(--text); vertical-align: middle; }
+  .badge {
+    padding: 2px 9px; border-radius: 20px; font-size: .7rem;
+    font-weight: 600; white-space: nowrap; display: inline-block;
+  }
+  .badge-auth { background: #D5F0E4; color: #145A32; }
+  .badge-noauth { background: #FDECEA; color: #922B21; }
+  .badge-cita { background: #D6EAF8; color: #154360; }
+  .badge-nocita { background: #FEF9E7; color: #784212; }
+  .badge-efectiva { background: #D5F0E4; color: #145A32; }
+  .badge-noefectiva { background: #FDECEA; color: #922B21; }
+
+  /* ── PAGINATION ── */
+  .pagination {
+    padding: 12px 18px; display: flex;
+    align-items: center; justify-content: space-between;
+    border-top: 1px solid var(--border); flex-wrap: wrap; gap: 8px;
+  }
+  .page-info { font-size: .78rem; color: var(--text-2); }
+  .page-btns { display: flex; gap: 4px; }
+  .page-btn {
+    padding: 4px 10px; border: 1px solid var(--border);
+    border-radius: 5px; font-size: .78rem; cursor: pointer;
+    background: var(--card); color: var(--text); transition: all .15s;
+  }
+  .page-btn:hover:not(:disabled) { border-color: var(--teal); color: var(--teal); }
+  .page-btn.active { background: var(--teal); color: #fff; border-color: var(--teal); }
+  .page-btn:disabled { opacity: .4; cursor: default; }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 768px) {
+    .main { padding: 16px 14px 36px; }
+    .header { padding: 16px 18px; }
+    .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    .charts-grid { grid-template-columns: 1fr; }
+    .gestores-grid { grid-template-columns: 1fr; }
+  }
+
+  /* ── EMPTY STATE ── */
+  .empty-state {
+    text-align: center; padding: 40px 20px;
+    color: var(--text-3); font-size: .85rem;
+  }
+  .empty-state svg { width: 48px; height: 48px; opacity: .3; margin-bottom: 10px; display: block; margin-inline: auto; }
+</style>
+</head>
+<body>
+
+<!-- LOADER -->
+<div id="loader">
+  <div class="spinner"></div>
+  <p id="loader-msg">Cargando datos desde Google Sheets…</p>
+</div>
+
+<!-- GitHub Pages: carga automática desde CSV público -->
+
+<!-- HEADER -->
+<header class="header">
+  <div class="header-brand">
+    <div class="header-logo">
+      <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="16" cy="16" r="14" stroke="white" stroke-width="1.5"/>
+        <path d="M16 8v8l5 3" stroke="white" stroke-width="2" stroke-linecap="round"/>
+        <path d="M10 16h12M16 10v12" stroke="rgba(255,255,255,.4)" stroke-width="1.2"/>
+      </svg>
+    </div>
+    <div>
+      <div class="header-title">Fundación San José de Buga</div>
+      <div class="header-sub">Gestión Preferencial · Seguimiento Autorizaciones y Citas — Consultorio 14</div>
+    </div>
+  </div>
+  <div class="header-meta">
+    <strong id="hdr-total">— ordenamientos</strong>
+    Actualizado: <span id="hdr-date"></span>
+  </div>
+</header>
+
+<div class="main">
+
+  <!-- ALERT -->
+  <div class="alert" id="alert-box"></div>
+
+  <!-- FILTERS -->
+  <div class="filters-wrap">
+    <div class="filters-header">
+      <span class="filters-title">🔍 Filtros</span>
+      <span class="filters-count" id="filter-count">Mostrando 0 de 0 registros</span>
+    </div>
+    <div class="filters-grid">
+      <div class="filter-group">
+        <label>Desde</label>
+        <input type="date" id="f-desde">
+      </div>
+      <div class="filter-group">
+        <label>Hasta</label>
+        <input type="date" id="f-hasta">
+      </div>
+      <div class="filter-group">
+        <label>Empresa / ARL</label>
+        <select id="f-empresa"><option value="">Todas</option></select>
+      </div>
+      <div class="filter-group">
+        <label>Gestor</label>
+        <select id="f-gestor"><option value="">Todos</option></select>
+      </div>
+      <div class="filter-group">
+        <label>Especialidad</label>
+        <select id="f-especialidad"><option value="">Todas</option></select>
+      </div>
+      <div class="filter-group">
+        <label>Estado Autorización</label>
+        <select id="f-auth">
+          <option value="">Todos</option>
+          <option value="autorizado">Con autorización</option>
+          <option value="sin">Sin autorización</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label>Estado Cita</label>
+        <select id="f-cita">
+          <option value="">Todos</option>
+          <option value="con">Con cita agendada</option>
+          <option value="sin">Sin cita</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label>Gestión efectiva</label>
+        <select id="f-efectiva">
+          <option value="">Todas</option>
+          <option value="si">Solo efectivas</option>
+          <option value="no">Solo no efectivas</option>
+        </select>
+      </div>
+      <div class="filter-group" style="display:flex;align-items:flex-end;">
+        <button class="btn-clear" onclick="clearFilters()">✕ Limpiar filtros</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- KPIs -->
+  <div class="section-title"><span></span>Indicadores Generales</div>
+  <div class="kpi-grid" id="kpi-grid"></div>
+
+  <!-- CHARTS ROW 1 -->
+  <div class="section-title"><span></span>Análisis Temporal y de Proceso</div>
+  <div class="charts-grid">
+    <div class="chart-card wide">
+      <div class="chart-title">Ordenamientos por Mes</div>
+      <div class="chart-wrap" style="height:200px"><canvas id="ch-meses"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Estado de Autorizaciones</div>
+      <div class="chart-wrap" style="height:220px"><canvas id="ch-auth"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Estado de Agendamiento de Citas</div>
+      <div class="chart-wrap" style="height:220px"><canvas id="ch-citas"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Top Especialidades Solicitadas</div>
+      <div class="chart-wrap" style="height:260px"><canvas id="ch-esp"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Ordenamientos por Empresa / ARL</div>
+      <div class="chart-wrap" style="height:260px"><canvas id="ch-empresa"></canvas></div>
+    </div>
+  </div>
+
+  <!-- GESTORES -->
+  <div class="section-title"><span></span>Desempeño por Gestor</div>
+  <div class="charts-grid" style="margin-bottom:14px;">
+    <div class="chart-card wide">
+      <div class="chart-title">Gestiones Efectivas por Gestor</div>
+      <div class="chart-wrap" style="height:220px"><canvas id="ch-gestores"></canvas></div>
+    </div>
+  </div>
+  <div class="gestores-grid" id="gestores-grid"></div>
+
+  <!-- TABLA -->
+  <div class="section-title"><span></span>Detalle de Ordenamientos</div>
+  <div class="table-wrap">
+    <div class="table-toolbar">
+      <span class="table-toolbar-title">Registro de Gestiones</span>
+      <button class="btn-export" onclick="exportCSV()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Exportar CSV
+      </button>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Empresa</th>
+            <th>Paciente</th>
+            <th>Fecha Ordenado</th>
+            <th>CUPS</th>
+            <th>Descripción</th>
+            <th>Especialidad</th>
+            <th>Gestor</th>
+            <th>N° Autorización</th>
+            <th>Autorización</th>
+            <th>Agendamiento</th>
+            <th>Cita</th>
+            <th>Efectiva</th>
+            <th>Observaciones</th>
+          </tr>
+        </thead>
+        <tbody id="tabla-body"></tbody>
+      </table>
+    </div>
+    <div class="pagination">
+      <span class="page-info" id="page-info"></span>
+      <div class="page-btns" id="page-btns"></div>
+    </div>
+  </div>
+
+</div><!-- /main -->
+
+<script>
+// ══════════════════════════════════════════════════════════════
+//  CONFIGURACIÓN
+//  Reemplaza CSV_URL con la URL de publicación de tu Google Sheet
+//  Archivo > Compartir > Publicar en la web > CSV
+// ══════════════════════════════════════════════════════════════
+const CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQtwctlqx1_A5jh7loFlKLdtVm-yoeqq9EwlMwL7GrrAIAtgKwOgTWGS3409VDJqNQZ8GPFL-3D_jLp/pub?gid=0&single=true&output=csv';
+
+// Umbrales de oportunidad (días hábiles aproximados)
+const UMBRAL_AUTH_DIAS = 2;   // <= 2 días = verde para autorización
+const UMBRAL_CITA_DIAS = 5;   // <= 5 días = verde para cita post-autorización
+
+// ── Estado global ──
+let allData = [];
+let filtered = [];
+let charts = {};
+let currentPage = 1;
+const PAGE_SIZE = 12;
+
+// ══════════════════════════════════════════════════════════════
+//  UTILIDADES
+// ══════════════════════════════════════════════════════════════
+function parseDate(str) {
+  if (!str || typeof str !== 'string') return null;
+  str = str.trim();
+  // DD/MM/YYYY or DD/MM/YYYY HH:MM ...
+  const m = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (m) return new Date(+m[3], +m[2]-1, +m[1]);
+  // YYYY-MM-DD
+  const m2 = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m2) return new Date(+m2[1], +m2[2]-1, +m2[3]);
+  return null;
+}
+
+function diffDays(a, b) {
+  if (!a || !b) return null;
+  return Math.round((b - a) / (1000 * 60 * 60 * 24));
+}
+
+function fmtDate(d) {
+  if (!d) return '—';
+  return d.toLocaleDateString('es-CO', { day:'2-digit', month:'short', year:'numeric' });
+}
+
+function pct(n, d) {
+  if (!d) return 0;
+  return Math.round((n / d) * 100);
+}
+
+function avg(arr) {
+  const valid = arr.filter(x => x !== null && !isNaN(x));
+  if (!valid.length) return null;
+  return Math.round(valid.reduce((a,b) => a+b, 0) / valid.length * 10) / 10;
+}
+
+// Anonimiza: muestra solo iniciales + últimos 3 dígitos de la cédula
+function anonPaciente(nombre, cc) {
+  if (!nombre) return '—';
+  const parts = nombre.trim().split(/\s+/);
+  const initials = parts.map(p => p[0]).join('.');
+  const ccStr = cc ? String(cc).trim() : '';
+  const suffix = ccStr.length >= 3 ? ccStr.slice(-3) : ccStr;
+  return `${initials}. (***${suffix})`;
+}
+
+// ── Semáforo por días ──
+function semaforo(dias, umbral) {
+  if (dias === null) return 'sem-amarillo';
+  if (dias <= umbral) return 'sem-verde';
+  if (dias <= umbral * 2) return 'sem-amarillo';
+  return 'sem-rojo';
+}
+
+// ══════════════════════════════════════════════════════════════
+//  CARGA DE DATOS — PapaParse download mode (resuelve CORS)
+// ══════════════════════════════════════════════════════════════
+function mapRow(row, i) {
+  const fechaOrdenado    = parseDate(row['FECHA ORDENADO']);
+  const fechaGestionAuth = parseDate(row['FECHA DE GESTIÓN AUTOR']);
+  const agendamiento     = (row['AGENDAMIENTO'] || '').trim();
+  const fechaCita        = parseDate(agendamiento);
+  const tieneAuth        = !!(row['N\u00b0 AUTORIZACIÓN'] || row['N° AUTORIZACIÓN'] || '').trim();
+  const tieneCita        = !!agendamiento;
+  const diasAuth         = diffDays(fechaOrdenado, fechaGestionAuth);
+  const diasCita         = diffDays(fechaGestionAuth || fechaOrdenado, fechaCita);
+  const efectiva         = tieneAuth && tieneCita;
+  // helper para leer clave con o sin carácter especial
+  const g = k => {
+    for (const key of Object.keys(row)) {
+      if (key.replace(/[^a-zA-Z0-9 ]/g,'').toLowerCase() === k.replace(/[^a-zA-Z0-9 ]/g,'').toLowerCase()) return (row[key]||'').trim();
+    }
+    return '';
+  };
+  return {
+    idx: i + 1,
+    empresa:         g('EMPRESA'),
+    historia:        g('N HISTORIA'),
+    pacienteRaw:     g('PACIENTE'),
+    paciente:        anonPaciente(g('PACIENTE'), g('N HISTORIA')),
+    admision:        g('ADMISIÓN'),
+    fechaOrdenadoRaw: g('FECHA ORDENADO'),
+    fechaOrdenado,
+    cups:            g('CODIGO CUPS'),
+    descripcionCups: g('DESCRIPCIÓN CUPS'),
+    medico:          g('MEDICO QUE ORDENA'),
+    especialidad:    g('ESPECIALIDAD QUE ORDENA'),
+    numAuth:         g('N AUTORIZACIÓN'),
+    responsableAuth: g('RESPONSABLE DE AUTORIZACIÓN ARL'),
+    gestor:          g('GESTOR'),
+    gestionC14:      g('GESTIÓN CONSULTORIO 14'),
+    agendamiento,
+    hora:            g('HORA'),
+    observaciones:   g('OBSERVACIONES'),
+    fechaGestionAuth,
+    fechaAccidente:  parseDate(g('FECHA ACCIDENTE')),
+    dx:              g('DX'),
+    cot:             g('COT'),
+    tieneAuth, tieneCita, efectiva, diasAuth, diasCita,
+  };
+}
+
+function loadData() {
+  Papa.parse(CSV_URL, {
+    download: true,
+    header: true,
+    skipEmptyLines: true,
+    complete(results) {
+      document.getElementById('loader').style.display = 'none';
+      if (!results.data || results.data.length === 0) {
+        showAlert('⚠️ El CSV está vacío. Verifica que la hoja de Google Sheets tenga datos y esté publicada.');
+        loadDemoData();
+        return;
+      }
+      allData = results.data.map((row, i) => mapRow(row, i));
+      document.getElementById('hdr-date').textContent = new Date().toLocaleDateString('es-CO', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' });
+      populateFilters();
+      applyFilters();
+    },
+    error(err) {
+      document.getElementById('loader').style.display = 'none';
+      showAlert('⚠️ No se pudo cargar el Sheet: ' + (err.message || 'error de red') + '. Mostrando datos demo.');
+      loadDemoData();
+    }
+  });
+}
+
+
+// ══════════════════════════════════════════════════════════════
+//  FILTROS
+// ══════════════════════════════════════════════════════════════
+function populateFilters() {
+  const empresas = [...new Set(allData.map(d => d.empresa).filter(Boolean))].sort();
+  const gestores = [...new Set(allData.map(d => d.gestor).filter(Boolean))].sort();
+  const especialidades = [...new Set(allData.map(d => d.especialidad).filter(Boolean))].sort();
+
+  const selEmp = document.getElementById('f-empresa');
+  empresas.forEach(e => { const o = document.createElement('option'); o.value = e; o.textContent = e; selEmp.appendChild(o); });
+
+  const selGes = document.getElementById('f-gestor');
+  gestores.forEach(g => { const o = document.createElement('option'); o.value = g; o.textContent = g; selGes.appendChild(o); });
+
+  const selEsp = document.getElementById('f-especialidad');
+  especialidades.forEach(s => { const o = document.createElement('option'); o.value = s; o.textContent = s; selEsp.appendChild(o); });
+
+  // Rango fechas por defecto: min y max del dataset
+  const fechas = allData.map(d => d.fechaOrdenado).filter(Boolean);
+  if (fechas.length) {
+    const minF = new Date(Math.min(...fechas));
+    const maxF = new Date(Math.max(...fechas));
+    document.getElementById('f-desde').value = minF.toISOString().slice(0,10);
+    document.getElementById('f-hasta').value = maxF.toISOString().slice(0,10);
+  }
+
+  ['f-empresa','f-gestor','f-especialidad','f-auth','f-cita','f-efectiva','f-desde','f-hasta'].forEach(id => {
+    document.getElementById(id).addEventListener('change', applyFilters);
+    document.getElementById(id).addEventListener('input', applyFilters);
+  });
+}
+
+function applyFilters() {
+  const desde = document.getElementById('f-desde').value ? new Date(document.getElementById('f-desde').value + 'T00:00:00') : null;
+  const hasta = document.getElementById('f-hasta').value ? new Date(document.getElementById('f-hasta').value + 'T23:59:59') : null;
+  const empresa = document.getElementById('f-empresa').value;
+  const gestor = document.getElementById('f-gestor').value;
+  const especialidad = document.getElementById('f-especialidad').value;
+  const auth = document.getElementById('f-auth').value;
+  const cita = document.getElementById('f-cita').value;
+  const efec = document.getElementById('f-efectiva').value;
+
+  filtered = allData.filter(d => {
+    if (desde && d.fechaOrdenado && d.fechaOrdenado < desde) return false;
+    if (hasta && d.fechaOrdenado && d.fechaOrdenado > hasta) return false;
+    if (empresa && d.empresa !== empresa) return false;
+    if (gestor && d.gestor !== gestor) return false;
+    if (especialidad && d.especialidad !== especialidad) return false;
+    if (auth === 'autorizado' && !d.tieneAuth) return false;
+    if (auth === 'sin' && d.tieneAuth) return false;
+    if (cita === 'con' && !d.tieneCita) return false;
+    if (cita === 'sin' && d.tieneCita) return false;
+    if (efec === 'si' && !d.efectiva) return false;
+    if (efec === 'no' && d.efectiva) return false;
+    return true;
+  });
+
+  document.getElementById('filter-count').textContent = `Mostrando ${filtered.length} de ${allData.length} registros`;
+  document.getElementById('hdr-total').textContent = `${filtered.length} ordenamientos`;
+  currentPage = 1;
+  renderKPIs();
+  renderCharts();
+  renderGestores();
+  renderTable();
+}
+
+function clearFilters() {
+  const fechas = allData.map(d => d.fechaOrdenado).filter(Boolean);
+  if (fechas.length) {
+    const minF = new Date(Math.min(...fechas));
+    const maxF = new Date(Math.max(...fechas));
+    document.getElementById('f-desde').value = minF.toISOString().slice(0,10);
+    document.getElementById('f-hasta').value = maxF.toISOString().slice(0,10);
+  }
+  ['f-empresa','f-gestor','f-especialidad','f-auth','f-cita','f-efectiva'].forEach(id => { document.getElementById(id).value = ''; });
+  applyFilters();
+}
+
+// ══════════════════════════════════════════════════════════════
+//  KPIs
+// ══════════════════════════════════════════════════════════════
+function renderKPIs() {
+  const total = filtered.length;
+  const conAuth = filtered.filter(d => d.tieneAuth).length;
+  const conCita = filtered.filter(d => d.tieneCita).length;
+  const efectivas = filtered.filter(d => d.efectiva).length;
+  const pctAuth = pct(conAuth, total);
+  const pctCita = pct(conCita, total);
+  const pctEfec = pct(efectivas, total);
+
+  const diasAuthArr = filtered.map(d => d.diasAuth).filter(x => x !== null && x >= 0);
+  const diasCitaArr = filtered.map(d => d.diasCita).filter(x => x !== null && x >= 0);
+  const promAuth = avg(diasAuthArr) ?? '—';
+  const promCita = avg(diasCitaArr) ?? '—';
+
+  const oportAuth = diasAuthArr.length ? pct(diasAuthArr.filter(d => d <= UMBRAL_AUTH_DIAS).length, diasAuthArr.length) : '—';
+  const oportCita = diasCitaArr.length ? pct(diasCitaArr.filter(d => d <= UMBRAL_CITA_DIAS).length, diasCitaArr.length) : '—';
+
+  const kpis = [
+    { val: total, label: 'Total ordenamientos', icon: docIcon(), accent: '#0E7C7B', iconBg: '#EAF6F5', badge: '', badgeBg: '', badgeC: '' },
+    { val: `${pctAuth}%`, label: 'Tasa de autorización', icon: authIcon(), accent: pctAuth>=80?'#1A7A4A':pctAuth>=60?'#D68910':'#C0392B', iconBg: '#EAF6F5', badge: `${conAuth} / ${total}`, badgeBg: '#EAF6F5', badgeC: '#0E7C7B' },
+    { val: `${pctCita}%`, label: 'Tasa agendamiento cita', icon: calIcon(), accent: pctCita>=80?'#1A7A4A':pctCita>=60?'#D68910':'#C0392B', iconBg: '#EDF2F7', badge: `${conCita} / ${total}`, badgeBg: '#EDF2F7', badgeC: '#1B4068' },
+    { val: `${pctEfec}%`, label: 'Gestión efectiva (ciclo completo)', icon: checkIcon(), accent: pctEfec>=70?'#1A7A4A':pctEfec>=50?'#D68910':'#C0392B', iconBg: '#D5F0E4', badge: `${efectivas} efectivas`, badgeBg: '#D5F0E4', badgeC: '#145A32' },
+    { val: promAuth === '—' ? '—' : `${promAuth}d`, label: 'Prom. días hasta autorización', icon: clockIcon(), accent: '#1B4068', iconBg: '#EDF2F7', badge: `Umbral ≤${UMBRAL_AUTH_DIAS}d`, badgeBg: '#EDF2F7', badgeC: '#1B4068' },
+    { val: promCita === '—' ? '—' : `${promCita}d`, label: 'Prom. días hasta cita (post-auth)', icon: clockIcon(), accent: '#E8A020', iconBg: '#FEF9E7', badge: `Umbral ≤${UMBRAL_CITA_DIAS}d`, badgeBg: '#FEF9E7', badgeC: '#784212' },
+    { val: typeof oportAuth === 'number' ? `${oportAuth}%` : '—', label: `Oportunidad autorización (≤${UMBRAL_AUTH_DIAS}d)`, icon: speedIcon(), accent: typeof oportAuth==='number'&&oportAuth>=80?'#1A7A4A':typeof oportAuth==='number'&&oportAuth>=60?'#D68910':'#C0392B', iconBg: '#EAF6F5', badge: `${diasAuthArr.filter(d=>d<=UMBRAL_AUTH_DIAS).length} / ${diasAuthArr.length}`, badgeBg: '#EAF6F5', badgeC: '#0E7C7B' },
+    { val: typeof oportCita === 'number' ? `${oportCita}%` : '—', label: `Oportunidad cita (≤${UMBRAL_CITA_DIAS}d)`, icon: speedIcon(), accent: typeof oportCita==='number'&&oportCita>=80?'#1A7A4A':typeof oportCita==='number'&&oportCita>=60?'#D68910':'#C0392B', iconBg: '#EAF6F5', badge: `${diasCitaArr.filter(d=>d<=UMBRAL_CITA_DIAS).length} / ${diasCitaArr.length}`, badgeBg: '#EAF6F5', badgeC: '#0E7C7B' },
+  ];
+
+  const grid = document.getElementById('kpi-grid');
+  grid.innerHTML = kpis.map(k => `
+    <div class="kpi-card" style="--accent:${k.accent}; --icon-bg:${k.iconBg};">
+      <div class="kpi-icon" style="background:${k.iconBg}">${k.icon}</div>
+      <div class="kpi-value">${k.val}</div>
+      <div class="kpi-label">${k.label}</div>
+      ${k.badge ? `<div class="kpi-badge" style="background:${k.badgeBg};color:${k.badgeC}">${k.badge}</div>` : ''}
+    </div>
+  `).join('');
+}
+
+// ══════════════════════════════════════════════════════════════
+//  CHARTS
+// ══════════════════════════════════════════════════════════════
+const PALETTE = ['#0E7C7B','#1B4068','#E8A020','#27AE60','#C0392B','#8E44AD','#2980B9','#E67E22'];
+
+function destroyChart(id) {
+  if (charts[id]) { charts[id].destroy(); delete charts[id]; }
+}
+
+function renderCharts() {
+  renderMesesChart();
+  renderAuthChart();
+  renderCitasChart();
+  renderEspChart();
+  renderEmpresaChart();
+  renderGestoresChart();
+}
+
+function renderMesesChart() {
+  destroyChart('meses');
+  const map = {};
+  filtered.forEach(d => {
+    if (!d.fechaOrdenado) return;
+    const key = `${d.fechaOrdenado.getFullYear()}-${String(d.fechaOrdenado.getMonth()+1).padStart(2,'0')}`;
+    map[key] = (map[key]||0)+1;
+  });
+  const keys = Object.keys(map).sort();
+  const labels = keys.map(k => { const [y,m] = k.split('-'); return new Date(+y,+m-1,1).toLocaleDateString('es-CO',{month:'short',year:'2-digit'}); });
+  const ctx = document.getElementById('ch-meses').getContext('2d');
+  charts['meses'] = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Ordenamientos',
+        data: keys.map(k => map[k]),
+        backgroundColor: '#0E7C7B',
+        borderRadius: 5,
+        borderSkipped: false,
+      }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, grid: { color: '#EDF2F7' } }, x: { grid: { display: false } } } }
+  });
+}
+
+function renderAuthChart() {
+  destroyChart('auth');
+  const conAuth = filtered.filter(d => d.tieneAuth).length;
+  const sinAuth = filtered.length - conAuth;
+  const ctx = document.getElementById('ch-auth').getContext('2d');
+  charts['auth'] = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: ['Con autorización', 'Sin autorización'],
+      datasets: [{ data: [conAuth, sinAuth], backgroundColor: ['#27AE60','#E74C3C'], borderWidth: 0, hoverOffset: 6 }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, cutout: '65%', plugins: { legend: { position: 'bottom', labels: { font: { size: 11 }, padding: 14 } } } }
+  });
+}
+
+function renderCitasChart() {
+  destroyChart('citas');
+  const conCita = filtered.filter(d => d.tieneCita).length;
+  const sinCita = filtered.length - conCita;
+  const ctx = document.getElementById('ch-citas').getContext('2d');
+  charts['citas'] = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: ['Cita asignada', 'Sin cita'],
+      datasets: [{ data: [conCita, sinCita], backgroundColor: ['#1B4068','#E8A020'], borderWidth: 0, hoverOffset: 6 }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, cutout: '65%', plugins: { legend: { position: 'bottom', labels: { font: { size: 11 }, padding: 14 } } } }
+  });
+}
+
+function renderEspChart() {
+  destroyChart('esp');
+  const map = {};
+  filtered.forEach(d => { if (d.especialidad) map[d.especialidad] = (map[d.especialidad]||0)+1; });
+  const sorted = Object.entries(map).sort((a,b) => b[1]-a[1]).slice(0,8);
+  const ctx = document.getElementById('ch-esp').getContext('2d');
+  charts['esp'] = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: sorted.map(s => s[0]),
+      datasets: [{ label: 'Cant.', data: sorted.map(s => s[1]), backgroundColor: PALETTE, borderRadius: 4, borderSkipped: false }]
+    },
+    options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, grid: { color: '#EDF2F7' } }, y: { grid: { display: false }, ticks: { font: { size: 10 } } } } }
+  });
+}
+
+function renderEmpresaChart() {
+  destroyChart('empresa');
+  const map = {};
+  filtered.forEach(d => { if (d.empresa) map[d.empresa] = (map[d.empresa]||0)+1; });
+  const sorted = Object.entries(map).sort((a,b) => b[1]-a[1]);
+  const ctx = document.getElementById('ch-empresa').getContext('2d');
+  charts['empresa'] = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: sorted.map(s => s[0]),
+      datasets: [{ label: 'Ordenamientos', data: sorted.map(s => s[1]), backgroundColor: PALETTE, borderRadius: 4, borderSkipped: false }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, grid: { color: '#EDF2F7' } }, x: { grid: { display: false }, ticks: { font: { size: 10 } } } } }
+  });
+}
+
+function renderGestoresChart() {
+  destroyChart('gestores');
+  const gestores = [...new Set(filtered.map(d => d.gestor).filter(Boolean))].sort();
+  const totales = gestores.map(g => filtered.filter(d => d.gestor===g).length);
+  const efectivos = gestores.map(g => filtered.filter(d => d.gestor===g && d.efectiva).length);
+  const ctx = document.getElementById('ch-gestores').getContext('2d');
+  charts['gestores'] = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: gestores,
+      datasets: [
+        { label: 'Total ordenamientos', data: totales, backgroundColor: 'rgba(27,64,104,.25)', borderColor: '#1B4068', borderWidth: 1.5, borderRadius: 4, borderSkipped: false },
+        { label: 'Gestiones efectivas', data: efectivos, backgroundColor: '#0E7C7B', borderRadius: 4, borderSkipped: false }
+      ]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { font: { size: 11 }, padding: 14 } } }, scales: { y: { beginAtZero: true, grid: { color: '#EDF2F7' } }, x: { grid: { display: false } } } }
+  });
+}
+
+// ══════════════════════════════════════════════════════════════
+//  PANEL DE GESTORES
+// ══════════════════════════════════════════════════════════════
+function renderGestores() {
+  const gestores = [...new Set(filtered.map(d => d.gestor).filter(Boolean))].sort();
+  const grid = document.getElementById('gestores-grid');
+
+  if (!gestores.length) {
+    grid.innerHTML = '<p style="color:var(--text-3);font-size:.82rem">Sin datos de gestores para el filtro actual.</p>';
+    return;
+  }
+
+  grid.innerHTML = gestores.map(g => {
+    const rows = filtered.filter(d => d.gestor === g);
+    const total = rows.length;
+    const conAuth = rows.filter(d => d.tieneAuth).length;
+    const conCita = rows.filter(d => d.tieneCita).length;
+    const efec = rows.filter(d => d.efectiva).length;
+    const pctEfec = pct(efec, total);
+    const promAuth = avg(rows.map(d => d.diasAuth).filter(x => x !== null && x >= 0));
+    const promCita = avg(rows.map(d => d.diasCita).filter(x => x !== null && x >= 0));
+
+    // Semáforo basado en % gestión efectiva
+    let semClass = 'sem-rojo';
+    if (pctEfec >= 70) semClass = 'sem-verde';
+    else if (pctEfec >= 50) semClass = 'sem-amarillo';
+
+    const fillColor = pctEfec >= 70 ? '#27AE60' : pctEfec >= 50 ? '#E8A020' : '#C0392B';
+
+    return `
+    <div class="gestor-card">
+      <div class="gestor-name">
+        <span>${g}</span>
+        <span class="semaforo ${semClass}" title="Efectividad ${pctEfec}%"></span>
+      </div>
+      <div class="gestor-stats">
+        <div class="gestor-stat"><span class="gestor-stat-label">Total ordenamientos</span><span class="gestor-stat-val">${total}</span></div>
+        <div class="gestor-stat"><span class="gestor-stat-label">Con autorización</span><span class="gestor-stat-val">${conAuth} (${pct(conAuth,total)}%)</span></div>
+        <div class="gestor-stat"><span class="gestor-stat-label">Citas asignadas</span><span class="gestor-stat-val">${conCita} (${pct(conCita,total)}%)</span></div>
+        <div class="gestor-stat"><span class="gestor-stat-label">Prom. días autorización</span><span class="gestor-stat-val">${promAuth !== null ? promAuth+'d' : '—'}</span></div>
+        <div class="gestor-stat"><span class="gestor-stat-label">Prom. días cita</span><span class="gestor-stat-val">${promCita !== null ? promCita+'d' : '—'}</span></div>
+      </div>
+      <div class="progress-bar-wrap">
+        <div class="progress-label"><span>Gestión efectiva</span><span>${pctEfec}%</span></div>
+        <div class="progress-track">
+          <div class="progress-fill" style="width:${pctEfec}%;background:${fillColor}"></div>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════════════════════════════
+//  TABLA PAGINADA
+// ══════════════════════════════════════════════════════════════
+function renderTable() {
+  const total = filtered.length;
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  if (currentPage > totalPages) currentPage = totalPages;
+  const start = (currentPage - 1) * PAGE_SIZE;
+  const slice = filtered.slice(start, start + PAGE_SIZE);
+
+  const tbody = document.getElementById('tabla-body');
+  if (!slice.length) {
+    tbody.innerHTML = `<tr><td colspan="14"><div class="empty-state">${emptyIcon()}<div>Sin registros para los filtros seleccionados</div></div></td></tr>`;
+  } else {
+    tbody.innerHTML = slice.map(d => `
+      <tr>
+        <td style="color:var(--text-3)">${d.idx}</td>
+        <td><strong>${d.empresa}</strong></td>
+        <td style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${d.pacienteRaw}">${d.paciente}</td>
+        <td style="white-space:nowrap">${d.fechaOrdenadoRaw}</td>
+        <td style="font-family:monospace;font-size:.75rem">${d.cups}</td>
+        <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${d.descripcionCups}">${d.descripcionCups}</td>
+        <td>${d.especialidad}</td>
+        <td><strong>${d.gestor}</strong></td>
+        <td style="font-family:monospace;font-size:.75rem">${d.numAuth || '<span style="color:var(--text-3)">—</span>'}</td>
+        <td><span class="badge ${d.tieneAuth ? 'badge-auth' : 'badge-noauth'}">${d.tieneAuth ? '✓ Auth.' : '✗ Pend.'}</span></td>
+        <td style="white-space:nowrap;font-size:.75rem">${d.agendamiento || '<span style="color:var(--text-3)">—</span>'}</td>
+        <td><span class="badge ${d.tieneCita ? 'badge-cita' : 'badge-nocita'}">${d.tieneCita ? '✓ Cita' : '✗ Sin cita'}</span></td>
+        <td><span class="badge ${d.efectiva ? 'badge-efectiva' : 'badge-noefectiva'}">${d.efectiva ? '✓ Efectiva' : '✗ Incompleta'}</span></td>
+        <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-2);font-size:.73rem" title="${d.observaciones}">${d.observaciones || '—'}</td>
+      </tr>
+    `).join('');
+  }
+
+  document.getElementById('page-info').textContent = total ? `${start+1}–${Math.min(start+PAGE_SIZE, total)} de ${total}` : '0 registros';
+  renderPagination(totalPages);
+}
+
+function renderPagination(totalPages) {
+  const container = document.getElementById('page-btns');
+  let html = `<button class="page-btn" onclick="goPage(${currentPage-1})" ${currentPage===1?'disabled':''}>‹</button>`;
+
+  let pages = [];
+  if (totalPages <= 7) {
+    for (let i=1;i<=totalPages;i++) pages.push(i);
+  } else {
+    pages = [1];
+    if (currentPage > 3) pages.push('…');
+    for (let i=Math.max(2,currentPage-1);i<=Math.min(totalPages-1,currentPage+1);i++) pages.push(i);
+    if (currentPage < totalPages-2) pages.push('…');
+    pages.push(totalPages);
+  }
+
+  pages.forEach(p => {
+    if (p === '…') { html += `<span class="page-btn" style="cursor:default">…</span>`; }
+    else { html += `<button class="page-btn ${p===currentPage?'active':''}" onclick="goPage(${p})">${p}</button>`; }
+  });
+
+  html += `<button class="page-btn" onclick="goPage(${currentPage+1})" ${currentPage===totalPages?'disabled':''}>›</button>`;
+  container.innerHTML = html;
+}
+
+function goPage(p) {
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  if (p < 1 || p > totalPages) return;
+  currentPage = p;
+  renderTable();
+  window.scrollTo({ top: document.getElementById('tabla-body').closest('.table-wrap').offsetTop - 80, behavior: 'smooth' });
+}
+
+// ══════════════════════════════════════════════════════════════
+//  EXPORTAR CSV
+// ══════════════════════════════════════════════════════════════
+function exportCSV() {
+  const headers = ['Empresa','Paciente (anon)','Admisión','Fecha Ordenado','CUPS','Descripción CUPS','Especialidad','Gestor','N° Autorización','Tiene Auth','Agendamiento','Tiene Cita','Efectiva','Días Auth','Días Cita','Observaciones'];
+  const rows = filtered.map(d => [
+    d.empresa, d.paciente, d.admision, d.fechaOrdenadoRaw, d.cups, d.descripcionCups,
+    d.especialidad, d.gestor, d.numAuth, d.tieneAuth?'Sí':'No', d.agendamiento,
+    d.tieneCita?'Sí':'No', d.efectiva?'Sí':'No', d.diasAuth??'', d.diasCita??'', d.observaciones
+  ].map(v => `"${String(v).replace(/"/g,'""')}"`));
+
+  const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+  const blob = new Blob(['\uFEFF'+csv], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `FSJB_Preferencial_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+}
+
+// ══════════════════════════════════════════════════════════════
+//  ALERTA
+// ══════════════════════════════════════════════════════════════
+function showAlert(msg) {
+  const box = document.getElementById('alert-box');
+  box.textContent = msg;
+  box.classList.add('show');
+}
+
+// ══════════════════════════════════════════════════════════════
+//  DATOS DEMO (fallback si el CSV no carga)
+// ══════════════════════════════════════════════════════════════
+function loadDemoData() {
+  const empresas = ['BOLIVAR ARL','SURA ARL','SEGUROS ESTADO ARL','POSITIVA ARL','AXIMO ARL'];
+  const gestores = ['DIEGO ARCE','LAURA OSSA','MARIA LOPEZ','JUAN PEREZ'];
+  const especialidades = ['MEDICINA GENERAL','ORTOPEDIA Y TRAUMATOLOGIA','FISIOTERAPIA','MEDICINA LABORAL','NEUROLOGÍA'];
+  const cups = ['890301','890202','930701','890501','890401'];
+  const desc = ['CONTROL MEDICINA GENERAL','PRIMERA VEZ ORTOPEDIA','FISIOTERAPIA','MEDICINA LABORAL','NEUROLOGÍA CONTROL'];
+
+  allData = Array.from({length: 80}, (_, i) => {
+    const emp = empresas[i % empresas.length];
+    const ges = gestores[i % gestores.length];
+    const esp = especialidades[i % especialidades.length];
+    const fechaOrd = new Date(2026, 1 + Math.floor(i/15), 1 + (i % 28));
+    const tieneAuth = Math.random() > 0.2;
+    const fechaAuth = tieneAuth ? new Date(fechaOrd.getTime() + (1 + Math.floor(Math.random()*5)) * 86400000) : null;
+    const tieneCita = tieneAuth && Math.random() > 0.25;
+    const fechaCita = tieneCita ? new Date((fechaAuth||fechaOrd).getTime() + (2 + Math.floor(Math.random()*8)) * 86400000) : null;
+    const cIdx = i % cups.length;
+    return {
+      idx: i+1,
+      empresa: emp,
+      historia: `${1400000+i}`,
+      pacienteRaw: `DEMO PACIENTE ${i+1}`,
+      paciente: `D.P.${i+1}. (***${String(i).padStart(3,'0')})`,
+      admision: `145${String(3000+i).slice(-4)}`,
+      fechaOrdenadoRaw: `${String(fechaOrd.getDate()).padStart(2,'0')}/${String(fechaOrd.getMonth()+1).padStart(2,'0')}/${fechaOrd.getFullYear()}`,
+      fechaOrdenado: fechaOrd,
+      cups: cups[cIdx],
+      descripcionCups: desc[cIdx],
+      medico: 'MÉDICO DEMO',
+      especialidad: esp,
+      numAuth: tieneAuth ? `2${String(9000000+i)}` : '',
+      responsableAuth: tieneAuth ? 'PORTAL WEB' : '',
+      gestor: ges,
+      gestionC14: 'SE AGENDA CITA DEMO',
+      agendamiento: fechaCita ? `${String(fechaCita.getDate()).padStart(2,'0')}/${String(fechaCita.getMonth()+1).padStart(2,'0')}/${fechaCita.getFullYear()} ${['07:00','08:30','10:00','14:00','15:30'][i%5]} AM` : '',
+      hora: '',
+      observaciones: i%5===0 ? 'Paciente reagendó' : '',
+      fechaGestionAuth: fechaAuth,
+      fechaAccidente: null,
+      dx: '',
+      cot: '',
+      tieneAuth,
+      tieneCita,
+      efectiva: tieneAuth && tieneCita,
+      diasAuth: tieneAuth && fechaOrd && fechaAuth ? diffDays(fechaOrd, fechaAuth) : null,
+      diasCita: tieneCita && (fechaAuth||fechaOrd) && fechaCita ? diffDays(fechaAuth||fechaOrd, fechaCita) : null,
+    };
+  });
+
+  populateFilters();
+  applyFilters();
+}
+
+// ══════════════════════════════════════════════════════════════
+//  ÍCONOS SVG INLINE
+// ══════════════════════════════════════════════════════════════
+function docIcon() { return `<svg viewBox="0 0 24 24" fill="none" stroke="#0E7C7B" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>`; }
+function authIcon() { return `<svg viewBox="0 0 24 24" fill="none" stroke="#27AE60" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>`; }
+function calIcon() { return `<svg viewBox="0 0 24 24" fill="none" stroke="#1B4068" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`; }
+function checkIcon() { return `<svg viewBox="0 0 24 24" fill="none" stroke="#1A7A4A" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>`; }
+function clockIcon() { return `<svg viewBox="0 0 24 24" fill="none" stroke="#1B4068" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`; }
+function speedIcon() { return `<svg viewBox="0 0 24 24" fill="none" stroke="#0E7C7B" stroke-width="2"><path d="M12 2a10 10 0 1 0 10 10"/><polyline points="22 2 12 12"/></svg>`; }
+function emptyIcon() { return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>`; }
+
+// ── INIT ──
+document.getElementById('hdr-date').textContent = new Date().toLocaleDateString('es-CO', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' });
+loadData();
+
+/*
+══════════════════════════════════════════════════════════════
+  INSTRUCCIONES DE PUBLICACIÓN Y MANTENIMIENTO
+══════════════════════════════════════════════════════════════
+
+  1. PUBLICAR EN GOOGLE SITES:
+     - Guarda este archivo en Google Drive
+     - En Google Sites → Insertar → Embed → sube el HTML
+     - O bien: publícalo en GitHub Pages y usa el URL en un embed
+
+  2. ACTUALIZAR EL CSV (cuando cambies de hoja o URL):
+     - Busca la variable CSV_URL al inicio del script
+     - Reemplaza con la nueva URL de publicación CSV
+
+  3. AJUSTAR UMBRALES DE OPORTUNIDAD:
+     - UMBRAL_AUTH_DIAS: días máximos para autorización oportuna
+     - UMBRAL_CITA_DIAS: días máximos para asignación de cita oportuna
+
+  4. DATOS DE PRIVACIDAD:
+     - Los nombres de pacientes se muestran solo como iniciales + últimos 3 dígitos
+     - Los datos reales nunca se exponen en la vista pública
+══════════════════════════════════════════════════════════════
+*/
+</script>
+</body>
+</html>
